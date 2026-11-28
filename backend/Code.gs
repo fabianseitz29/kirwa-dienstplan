@@ -290,6 +290,50 @@ function notify(subject, text, throwErrors) {
 }
 
 // ---------------------------------------------------------------
+// Wöchentlicher Check (Trigger: weeklyCheck, wöchentlich)
+// Hält die WhatsApp-Verbindung aktiv und meldet per E-Mail, wenn sie getrennt wurde.
+// ---------------------------------------------------------------
+function weeklyCheck() {
+  const s = getSettings();
+  if (!(s.notifyGreenOn && s.greenId && s.greenToken)) return;
+  const base = s.greenApiUrl + '/waInstance' + s.greenId;
+  let state = 'unbekannt';
+  try {
+    const res = UrlFetchApp.fetch(base + '/getStateInstance/' + s.greenToken, { muteHttpExceptions: true });
+    state = res.getResponseCode() < 300 ? (JSON.parse(res.getContentText()).stateInstance || 'unbekannt') : 'HTTP ' + res.getResponseCode();
+  } catch (e) { state = 'Fehler: ' + e.message; }
+
+  if (state === 'authorized') {
+    const errors = [];
+    s.greenRecipients.forEach(nr => {
+      try {
+        const res = UrlFetchApp.fetch(base + '/sendMessage/' + s.greenToken, {
+          method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+          payload: JSON.stringify({ chatId: waChatId(nr), message: 'Kirwa-Dienstplan läuft ✔ (wöchentlicher Check)' })
+        });
+        if (res.getResponseCode() >= 300) errors.push(nr + ': HTTP ' + res.getResponseCode());
+      } catch (e) { errors.push(nr + ': ' + e.message); }
+    });
+    log('Wochen-Check', '', '', errors.length ? 'Senden fehlgeschlagen: ' + errors.join(' | ') : 'WhatsApp verbunden');
+    if (!errors.length) return;
+    state = 'verbunden, aber Senden fehlgeschlagen (' + errors.join(' | ') + ')';
+  } else {
+    log('Wochen-Check', '', '', 'WhatsApp NICHT verbunden: ' + state);
+  }
+  const to = s.emails.length ? s.emails.join(',') : Session.getEffectiveUser().getEmail();
+  if (to) {
+    MailApp.sendEmail({
+      to: to, name: 'Kirwa-Dienstplan',
+      subject: 'Kirwa-Dienstplan: WhatsApp-Verbindung prüfen',
+      body: 'Der wöchentliche Check hat ein Problem mit der WhatsApp-Verbindung gefunden.\n\nStatus: ' + state +
+        '\n\nSo verbindest du neu (1 Minute):\n1. https://console.green-api.com öffnen → Instanz ' + s.greenId + ' → „Get QR“\n' +
+        '2. WhatsApp auf dem Handy → Verknüpfte Geräte → Gerät hinzufügen → QR-Code scannen\n\n' +
+        'Bis dahin kommen die Benachrichtigungen nur per E-Mail.'
+    });
+  }
+}
+
+// ---------------------------------------------------------------
 // Hilfsfunktionen
 // ---------------------------------------------------------------
 function checkPin(pin) {

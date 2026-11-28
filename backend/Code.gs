@@ -3,7 +3,7 @@
  * -------------------------------------------------
  * Speichert alle Einträge in diesem Google Sheet und verschickt
  * Benachrichtigungen per E-Mail (über dein Google-Konto) und
- * WhatsApp (über CallMeBot).
+ * WhatsApp (über GREEN-API oder CallMeBot).
  *
  * Einrichtung: siehe README.md im Repository.
  * 1. Funktion "setup" einmal ausführen (Berechtigungen bestätigen)
@@ -27,6 +27,11 @@ const DEFAULT_SETTINGS = {
   emails: [],
   notifyWaOn: false,
   waRecipients: [],      // [{phone:'+49170...', apikey:'123456'}]
+  notifyGreenOn: false,  // WhatsApp über GREEN-API
+  greenApiUrl: 'https://api.green-api.com',
+  greenId: '',
+  greenToken: '',
+  greenRecipients: [],   // ['+49170...']
   notifyOnAdd: false
 };
 
@@ -226,6 +231,12 @@ function saveSettings(input) {
     notifyWaOn: !!input.notifyWaOn,
     waRecipients: (input.waRecipients || []).map(r => ({ phone: clean(r.phone, 30).replace(/[^\d+]/g, ''), apikey: clean(r.apikey, 40) }))
       .filter(r => r.phone && r.apikey).slice(0, 10),
+    notifyGreenOn: !!input.notifyGreenOn,
+    greenApiUrl: /^https:\/\/[a-z0-9.-]+\.(green-api\.com|greenapi\.com)$/i.test(String(input.greenApiUrl || '').trim().replace(/\/+$/, ''))
+      ? String(input.greenApiUrl).trim().replace(/\/+$/, '') : 'https://api.green-api.com',
+    greenId: String(input.greenId || '').replace(/\D/g, '').slice(0, 20),
+    greenToken: String(input.greenToken || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 100),
+    greenRecipients: (input.greenRecipients || []).map(cleanTel).filter(Boolean).slice(0, 10),
     notifyOnAdd: !!input.notifyOnAdd,
     slotOverrides: {}
   };
@@ -256,11 +267,24 @@ function notify(subject, text, throwErrors) {
       } catch (e) { errors.push('WhatsApp ' + r.phone + ': ' + e.message); }
     });
   }
+  if (s.notifyGreenOn && s.greenId && s.greenToken) {
+    const url = s.greenApiUrl + '/waInstance' + s.greenId + '/sendMessage/' + s.greenToken;
+    s.greenRecipients.forEach(nr => {
+      try {
+        const res = UrlFetchApp.fetch(url, {
+          method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+          payload: JSON.stringify({ chatId: waChatId(nr), message: text })
+        });
+        if (res.getResponseCode() >= 300) errors.push('GREEN-API ' + nr + ': HTTP ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 150));
+      } catch (e) { errors.push('GREEN-API ' + nr + ': ' + e.message); }
+    });
+  }
   if (errors.length) {
     log('Benachrichtigungsfehler', '', '', errors.join(' | '));
     if (throwErrors) throw new Error(errors.join(' | '));
   }
-  if (throwErrors && !(s.notifyEmailOn && s.emails.length) && !(s.notifyWaOn && s.waRecipients.length)) {
+  if (throwErrors && !(s.notifyEmailOn && s.emails.length) && !(s.notifyWaOn && s.waRecipients.length) &&
+      !(s.notifyGreenOn && s.greenId && s.greenToken && s.greenRecipients.length)) {
     throw new Error('Kein Kanal aktiv – bitte E-Mail oder WhatsApp einschalten und speichern.');
   }
 }
@@ -292,6 +316,13 @@ function log(action, name, shift, info) {
 }
 function clean(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max || 100).replace(/^[=+\-@]/, "'$&"); }
 function cleanTel(v) { return String(v == null ? '' : v).replace(/[^\d+ /()-]/g, '').trim().slice(0, 30); }
+// +49 170 123 / 0170 123 / 0049170123 → 49170123@c.us
+function waChatId(nr) {
+  let d = String(nr || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  else if (d.startsWith('0')) d = '49' + d.slice(1);
+  return d + '@c.us';
+}
 function norm(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
 function now() { return Utilities.formatDate(new Date(), 'Europe/Berlin', 'dd.MM.yyyy HH:mm') + ' Uhr'; }
 function json(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }

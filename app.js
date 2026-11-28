@@ -37,6 +37,8 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const norm = s => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
   const fullName = e => (e.vorname + " " + e.nachname).trim();
+  const myKeys = () => LS.get("kirwaKeys", {});
+  const setMyKey = (id, key) => { const k = myKeys(); if (key) k[id] = key; else delete k[id]; LS.set("kirwaKeys", k); };
 
   function cap(id) {
     const o = state.settings.slotOverrides || {};
@@ -118,15 +120,17 @@
         const max = db.settings.slotOverrides[p.shiftId] != null ? +db.settings.slotOverrides[p.shiftId] : +p.max;
         if (list.length >= max) throw new Error("Diese Schicht ist leider schon voll.");
         if (list.some(e => norm(fullName(e)) === norm(vn + " " + nn))) throw new Error("Du bist in dieser Schicht schon eingetragen.");
-        db.entries.push({ id: "d" + Date.now() + Math.random().toString(36).slice(2, 6), shiftId: p.shiftId, vorname: vn, nachname: nn, telefon: String(p.telefon || "").trim(), created: new Date().toISOString() });
+        const nid = "d" + Date.now() + Math.random().toString(36).slice(2, 6), nkey = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+        db.entries.push({ id: nid, key: nkey, shiftId: p.shiftId, vorname: vn, nachname: nn, telefon: String(p.telefon || "").trim(), created: new Date().toISOString() });
         LS.set("kirwaDemo", db);
         if (db.settings.notifyOnAdd) demoNotify(db, "Neu: " + vn + " " + nn + " – " + p.label);
-        return demoPublic(db);
+        return Object.assign(demoPublic(db), { myId: nid, myKey: nkey });
       }
       case "remove": {
         if (db.settings.locked && !isAdmin) throw new Error("Die Eintragung ist geschlossen – bitte beim Organisator melden.");
         const e = db.entries.find(x => x.id === p.id);
         if (!e) throw new Error("Eintrag nicht gefunden (evtl. schon gelöscht).");
+        if (!isAdmin && (!e.key || e.key !== p.key)) throw new Error("Austragen geht nur von dem Gerät, mit dem du dich eingetragen hast – bitte beim Organisator melden.");
         db.entries = db.entries.filter(x => x.id !== p.id);
         LS.set("kirwaDemo", db);
         if (!isAdmin || !p.silent) demoNotify(db, "Ausgetragen: " + fullName(e) + " – " + p.label);
@@ -208,6 +212,8 @@
     const locked = state.settings.locked && !state.admin;
     let h = (d.hints || []).map(t => `<div class="hint">💡 ${esc(t)}</div>`).join("");
     h += `<div class="toolbar"><input type="search" id="search" placeholder="🔍 Namen suchen …" value="${esc(state.search)}" aria-label="Namen suchen"></div>`;
+    if (!state.admin) h += `<p class="note">Austragen (✕) geht nur bei deinen eigenen Einträgen, auf dem Gerät, mit dem du dich eingetragen hast.</p>`;
+    const keys = myKeys();
     d.areas.forEach(a => {
       h += `<section class="area"><h2>${esc(a.name)}</h2>`;
       a.shifts.forEach(s => {
@@ -216,11 +222,11 @@
         h += `<div class="shift"><div class="shift-head"><div class="shift-title">Schicht ${s.nr} <span>· ${esc(s.time)}</span></div><span class="badge ${cls}">${Math.min(n, c)}/${c}${n >= c ? " ✓" : ""}</span></div><div class="slots">`;
         list.forEach(e => {
           const nm = norm(fullName(e));
-          const isMe = meName && nm === meName;
+          const isMe = !!keys[e.id] || (meName && nm === meName);
           const hit = q && nm.includes(q);
           h += `<div class="slot${isMe ? " me" : ""}${hit ? " hit" : ""}"><div class="who"><b title="${esc(fullName(e))}">${esc(fullName(e))}</b>${state.admin && e.telefon ? `<small>📞 ${esc(e.telefon)}</small>` : isMe ? "<small>Das bist du</small>" : ""}</div><div class="act">` +
             (state.admin ? `<button class="icon-btn" data-edit="${esc(e.id)}" aria-label="Bearbeiten">✏️</button>` : "") +
-            (!locked ? `<button class="icon-btn del" data-del="${esc(e.id)}" aria-label="${esc(fullName(e))} austragen">✕</button>` : "") +
+            (!locked && (state.admin || keys[e.id]) ? `<button class="icon-btn del" data-del="${esc(e.id)}" aria-label="${esc(fullName(e))} austragen">✕</button>` : "") +
             `</div></div>`;
         });
         for (let i = n; i < c; i++) {
@@ -342,6 +348,7 @@
       try {
         const res = await api("add", { shiftId, vorname: vn, nachname: nn, telefon: tel, max: cap(shiftId), label: label(shiftId), pin: state.pin || undefined });
         LS.set("kirwaMe", { vorname: vn, nachname: nn, telefon: tel });
+        if (res.myId && res.myKey) setMyKey(res.myId, res.myKey);
         apply(res); closeDlg(); render(); toast("Eingetragen ✔ Danke, " + vn + "!");
       } catch (err) {
         msg.innerHTML = `<div class="err">${esc(err.message)}</div>`;
@@ -357,7 +364,8 @@
     const ok = await confirmDlg("Austragen?", `<b>${esc(fullName(e))}</b><br>${esc(label(e.shiftId))}<br><br>${state.admin ? "Als Organisator wird keine Benachrichtigung verschickt." : "Der Organisator wird darüber informiert."}`, "Ja, austragen", true);
     if (!ok) return;
     try {
-      const res = await api("remove", { id, label: label(e.shiftId), name: fullName(e), pin: state.pin || undefined, silent: !!state.admin });
+      const res = await api("remove", { id, key: myKeys()[id], label: label(e.shiftId), name: fullName(e), pin: state.pin || undefined, silent: !!state.admin });
+      setMyKey(id, null);
       apply(res); render(); toast("Ausgetragen");
     } catch (err) { toast("Fehler: " + err.message); load(true); }
   }

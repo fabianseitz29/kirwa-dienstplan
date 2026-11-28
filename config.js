@@ -7,7 +7,7 @@
 // =====================================================================
 window.KIRWA = {
   title: "Kirwa-Dienstplan",
-  backendUrl: "",
+  backendUrl: "https://script.google.com/macros/s/AKfycbzTbVZjxYtPyHF-as_BcaJxxoqdebkReLwAIMT3PdB3YyQ9Uy4PjJf-GZ0sK5J4ISU/exec",
 
   // Zeiten: from/to im Format HH:MM. "Ende" = 03:00 (nur für Überschneidungs-Warnung)
   days: [

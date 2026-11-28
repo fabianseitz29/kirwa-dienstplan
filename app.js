@@ -86,7 +86,8 @@
       entries: [],
       pin: "1234",
       settings: { year: String(new Date().getFullYear()), eventDate: "", locked: false, slotOverrides: {},
-        notifyEmailOn: true, emails: [], notifyWaOn: false, waRecipients: [], notifyOnAdd: false }
+        notifyEmailOn: true, emails: [], notifyWaOn: false, waRecipients: [], notifyOnAdd: false,
+        notifyGreenOn: false, greenApiUrl: "https://api.green-api.com", greenId: "", greenToken: "", greenRecipients: [] }
     });
   }
   function demoPublic(db) {
@@ -98,6 +99,7 @@
     const s = db.settings, to = [];
     if (s.notifyEmailOn && s.emails.length) to.push("E-Mail an " + s.emails.join(", "));
     if (s.notifyWaOn && s.waRecipients.length) to.push("WhatsApp an " + s.waRecipients.map(r => r.phone).join(", "));
+    if (s.notifyGreenOn && (s.greenRecipients || []).length) to.push("WhatsApp (GREEN-API) an " + s.greenRecipients.join(", "));
     if (to.length) setTimeout(() => toast("Demo: " + to.join(" + ") + " würde jetzt gesendet"), 1600);
     console.info("[Demo-Benachrichtigung]", text);
   }
@@ -249,10 +251,19 @@
       <label class="chk"><input type="checkbox" id="aMailOn" ${s.notifyEmailOn ? "checked" : ""}> Per E-Mail</label>
       <label class="f" for="aMails">E-Mail-Adressen <small>(eine pro Zeile)</small></label>
       <textarea class="inp" id="aMails" placeholder="name@beispiel.de">${esc((s.emails || []).join("\n"))}</textarea>
-      <label class="chk"><input type="checkbox" id="aWaOn" ${s.notifyWaOn ? "checked" : ""}> Per WhatsApp</label>
-      <label class="f" for="aWa">WhatsApp-Empfänger <small>(pro Zeile: Nummer;API-Key)</small></label>
+      <label class="chk"><input type="checkbox" id="aGreenOn" ${s.notifyGreenOn ? "checked" : ""}> Per WhatsApp (GREEN-API)</label>
+      <label class="f" for="aGreenTo">WhatsApp-Empfänger <small>(eine Nummer pro Zeile, max. 3 im Gratis-Tarif)</small></label>
+      <textarea class="inp" id="aGreenTo" placeholder="+491701234567">${esc((s.greenRecipients || []).join("\n"))}</textarea>
+      <label class="f" for="aGreenId">idInstance</label><input class="inp" id="aGreenId" inputmode="numeric" autocomplete="off" value="${esc(s.greenId || "")}">
+      <label class="f" for="aGreenToken">apiTokenInstance</label><input class="inp" id="aGreenToken" autocomplete="off" value="${esc(s.greenToken || "")}">
+      <label class="f" for="aGreenUrl">apiUrl <small>(aus der GREEN-API-Konsole)</small></label><input class="inp" id="aGreenUrl" autocomplete="off" value="${esc(s.greenApiUrl || "https://api.green-api.com")}">
+      <p class="help">Die drei Werte stehen in der <a href="https://console.green-api.com" target="_blank" rel="noopener">GREEN-API-Konsole</a> bei deiner Instanz. Die Nachrichten kommen von der dort per QR-Code verknüpften WhatsApp-Nummer.</p>
+      <details><summary class="help">WhatsApp über CallMeBot (Alternative)</summary>
+      <label class="chk"><input type="checkbox" id="aWaOn" ${s.notifyWaOn ? "checked" : ""}> Per WhatsApp (CallMeBot)</label>
+      <label class="f" for="aWa">Empfänger <small>(pro Zeile: Nummer;API-Key)</small></label>
       <textarea class="inp" id="aWa" placeholder="+491701234567;123456">${esc(wa)}</textarea>
-      <p class="help">Den kostenlosen API-Key bekommst du von CallMeBot: Nummer <b>+34 644 51 95 23</b> als Kontakt speichern und per WhatsApp „I allow callmebot to send me messages“ schicken. Die Antwort enthält deinen Key. Details im README.</p>
+      <p class="help">API-Key gibt es kostenlos über <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener">callmebot.com</a> (ist zeitweise ausgebucht).</p>
+      </details>
       <label class="chk"><input type="checkbox" id="aAddOn" ${s.notifyOnAdd ? "checked" : ""}> Auch bei neuen Einträgen benachrichtigen</label>
       <button type="button" class="btn small sec" id="testBtn">Test-Nachricht senden</button>
     </div>
@@ -399,10 +410,13 @@
     const settings = {
       notifyEmailOn: $("#aMailOn").checked, emails: lines($("#aMails").value),
       notifyWaOn: $("#aWaOn").checked, waRecipients: wa,
+      notifyGreenOn: $("#aGreenOn").checked, greenRecipients: lines($("#aGreenTo").value),
+      greenId: $("#aGreenId").value.trim(), greenToken: $("#aGreenToken").value.trim(), greenApiUrl: $("#aGreenUrl").value.trim(),
       notifyOnAdd: $("#aAddOn").checked,
       year: $("#aYear").value.trim(), eventDate: $("#aDate").value.trim(), locked: $("#aLocked").checked,
       slotOverrides: overrides
     };
+    if (settings.notifyGreenOn && (!settings.greenId || !settings.greenToken || !settings.greenRecipients.length)) { toast("GREEN-API: bitte idInstance, apiTokenInstance und Empfänger eintragen"); return; }
     const bad = settings.emails.filter(m => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m));
     if (bad.length) { toast("Ungültige E-Mail: " + bad[0]); return; }
     try { apply(await api("adminSave", { pin: state.pin, settings })); render(); toast("Gespeichert ✔"); }

@@ -43,9 +43,10 @@ function setup() {
   let sh = ss.getSheetByName(SHEET_ENTRIES);
   if (!sh) sh = ss.insertSheet(SHEET_ENTRIES);
   if (sh.getLastRow() === 0) {
-    sh.appendRow(['id', 'shiftId', 'vorname', 'nachname', 'telefon', 'erstellt', 'schicht']);
+    sh.appendRow(['id', 'shiftId', 'vorname', 'nachname', 'telefon', 'erstellt', 'schicht', 'key']);
     sh.setFrozenRows(1);
   }
+  if (sh.getRange(1, 8).getValue() === '') sh.getRange(1, 8).setValue('key');
   let log = ss.getSheetByName(SHEET_LOG);
   if (!log) log = ss.insertSheet(SHEET_LOG);
   if (log.getLastRow() === 0) {
@@ -129,13 +130,15 @@ function addEntry(req, isAdmin) {
 
   const lbl = clean(req.label, 200);
   const id = Utilities.getUuid();
-  sheet(SHEET_ENTRIES).appendRow([id, shiftId, vn, nn, tel ? "'" + tel : '', new Date().toISOString(), lbl]);
+  const key = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  sheet(SHEET_ENTRIES).appendRow([id, shiftId, vn, nn, tel ? "'" + tel : '', new Date().toISOString(), lbl, key]);
   log('Eingetragen', vn + ' ' + nn, lbl, tel);
   if (s.notifyOnAdd) {
     notify('Kirwa: Neuer Eintrag – ' + vn + ' ' + nn,
       '✅ Neu eingetragen\n\n' + vn + ' ' + nn + '\n' + lbl + (tel ? '\nTel: ' + tel : '') + '\n\nZeit: ' + now());
   }
-  return publicData();
+  // Schlüssel nur an den Eintragenden zurückgeben – damit kann nur er sich wieder austragen
+  return Object.assign(publicData(), { myId: id, myKey: key });
 }
 
 function removeEntry(req, isAdmin) {
@@ -148,6 +151,9 @@ function removeEntry(req, isAdmin) {
       const name = data[i][2] + ' ' + data[i][3];
       const lbl = data[i][6] || clean(req.label, 200) || data[i][1];
       const tel = String(data[i][4] || '');
+      if (!isAdmin && (!data[i][7] || String(data[i][7]) !== String(req.key || ''))) {
+        throw new Error('Austragen geht nur von dem Gerät, mit dem du dich eingetragen hast – bitte beim Organisator melden.');
+      }
       sh.deleteRow(i + 1);
       log(isAdmin ? 'Gelöscht (Organisator)' : 'Ausgetragen', name, lbl, tel);
       if (!(isAdmin && req.silent)) {

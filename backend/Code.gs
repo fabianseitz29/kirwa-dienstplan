@@ -13,6 +13,9 @@
 
 const SHEET_ENTRIES = 'Eintraege';
 const SHEET_LOG = 'Protokoll';
+// ID des Google Sheets (steht in dessen URL zwischen /d/ und /edit). Leer lassen,
+// wenn das Skript über Erweiterungen → Apps Script direkt im Sheet erstellt wurde.
+const SPREADSHEET_ID = '';
 const START_PIN = '1234'; // Wird nur beim ersten setup() gesetzt – danach im Organisator-Bereich ändern!
 
 const DEFAULT_SETTINGS = {
@@ -31,7 +34,7 @@ const DEFAULT_SETTINGS = {
 // Einmalige Einrichtung
 // ---------------------------------------------------------------
 function setup() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = book();
   let sh = ss.getSheetByName(SHEET_ENTRIES);
   if (!sh) sh = ss.insertSheet(SHEET_ENTRIES);
   if (sh.getLastRow() === 0) {
@@ -275,9 +278,14 @@ function withLock(fn) {
   try { return fn(); } finally { lock.releaseLock(); }
 }
 function sheet(name) {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  const sh = book().getSheetByName(name);
   if (!sh) throw new Error('Tabelle "' + name + '" fehlt – bitte setup() ausführen.');
   return sh;
+}
+function book() {
+  const ss = SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error('Kein Google Sheet gefunden – bitte SPREADSHEET_ID oben im Code eintragen.');
+  return ss;
 }
 function log(action, name, shift, info) {
   try { sheet(SHEET_LOG).appendRow([new Date(), action, name, shift, info || '']); } catch (e) {}

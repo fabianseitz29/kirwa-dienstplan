@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kirwa-Dienstplan – Jetzt eintragen!</title>
+<meta name="description" content="Trag dich für eine Schicht an der Kirwa ein – Samstag &amp; Montag.">
+<meta property="og:title" content="Kirwa-Dienstplan – Jetzt eintragen!">
+<meta property="og:description" content="Such dir deine Schicht aus und trag dich mit einem Klick ein.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://fabianseitz29.github.io/kirwa-dienstplan/og-image.png">
+<meta name="theme-color" content="#1f4e8c">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍺</text></svg>">
+<style>
+:root{
+  --blue:#1f4e8c; --blue-2:#2f6fc0; --bg:#f3f5f9; --card:#fff; --text:#1b2430; --muted:#5d6b7e;
+  --line:#dde3ec; --green:#1e8e4e; --green-bg:#e3f5ea; --red:#c0392b; --red-bg:#fdecea; --amber:#b9770e; --amber-bg:#fdf3e1;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:17px;line-height:1.4;-webkit-text-size-adjust:100%}
+button,input,textarea,select{font:inherit}
+header.top{background:linear-gradient(135deg,var(--blue),var(--blue-2));color:#fff;padding:18px 16px 14px;
+  background-image:linear-gradient(135deg,rgba(31,78,140,.96),rgba(47,111,192,.96)),
+  repeating-conic-gradient(#fff 0 25%,#9cc3f0 0 50%);background-size:auto,28px 28px}
+header.top h1{margin:0;font-size:1.45rem}
+header.top .sub{opacity:.9;font-size:.95rem;margin-top:2px}
+.progress{margin-top:10px;background:rgba(255,255,255,.25);border-radius:99px;height:10px;overflow:hidden}
+.progress > i{display:block;height:100%;background:#fff;border-radius:99px;transition:width .4s}
+.progress-label{font-size:.85rem;margin-top:4px;opacity:.95}
+.banner{padding:10px 16px;font-size:.92rem}
+.banner.demo{background:var(--amber-bg);color:#6b4500}
+.banner.locked{background:var(--red-bg);color:var(--red)}
+.banner.admin{background:#e8f0fb;color:var(--blue);display:flex;justify-content:space-between;align-items:center;gap:8px}
+nav.tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;padding:10px 12px;background:var(--bg);border-bottom:1px solid var(--line);overflow-x:auto}
+nav.tabs button{flex:1;min-width:120px;border:2px solid var(--blue);background:#fff;color:var(--blue);border-radius:12px;padding:10px 8px;font-weight:600;cursor:pointer}
+nav.tabs button.active{background:var(--blue);color:#fff}
+nav.tabs small{display:block;font-weight:500;font-size:.78rem;opacity:.85}
+main{max-width:860px;margin:0 auto;padding:12px 12px 40px}
+.hint{background:#fff8e6;border:1px solid #f1dca6;border-radius:12px;padding:10px 12px;margin:4px 0 12px;font-size:.95rem}
+.toolbar{display:flex;gap:8px;margin:4px 0 12px;flex-wrap:wrap}
+.toolbar input{flex:1;min-width:180px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.area{background:var(--card);border-radius:var(--radius);box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:14px;overflow:hidden}
+.area h2{margin:0;font-size:1.1rem;padding:12px 14px;background:#eef3fa;border-bottom:1px solid var(--line)}
+.shift{padding:12px 14px;border-top:1px solid var(--line)}
+.shift:first-of-type{border-top:0}
+.shift-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.shift-title{font-weight:600}
+.shift-title span{font-weight:500;color:var(--muted)}
+.badge{font-size:.82rem;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.badge.full{background:var(--green-bg);color:var(--green)}
+.badge.part{background:var(--amber-bg);color:var(--amber)}
+.badge.empty{background:var(--red-bg);color:var(--red)}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.slot{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:48px;padding:6px 6px 6px 12px;border-radius:10px;background:#f1f6fd;border:1px solid #d6e3f5}
+.slot .who{overflow:hidden}
+.slot .who b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot .who small{color:var(--muted);font-size:.78rem}
+.slot.me{background:var(--green-bg);border-color:#b5e2c6}
+.slot.hit{outline:3px solid #f5c542}
+.slot .act{display:flex;gap:2px}
+.icon-btn{border:0;background:transparent;width:38px;height:38px;border-radius:9px;font-size:1.05rem;cursor:pointer;color:var(--muted)}
+.icon-btn:hover,.icon-btn:focus-visible{background:rgba(0,0,0,.07)}
+.icon-btn.del{color:var(--red)}
+.free{min-height:48px;border:2px dashed #9fb6d6;background:#fff;color:var(--blue);border-radius:10px;font-weight:600;cursor:pointer}
+.free:hover,.free:focus-visible{background:#eef4fc}
+.free:disabled{opacity:.5;cursor:not-allowed}
+.btn{border:0;border-radius:11px;padding:12px 16px;font-weight:600;cursor:pointer;background:var(--blue);color:#fff}
+.btn.sec{background:#e8edf4;color:var(--text)}
+.btn.danger{background:var(--red);color:#fff}
+.btn.small{padding:8px 12px;font-size:.9rem}
+.btn:disabled{opacity:.6}
+footer{text-align:center;color:var(--muted);font-size:.85rem;padding:10px 12px 30px}
+footer button{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit}
+dialog{border:0;border-radius:18px;padding:0;width:min(440px,calc(100vw - 24px));box-shadow:0 10px 40px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(15,25,40,.45)}
+dialog form,dialog .body{padding:18px}
+dialog h3{margin:0 0 4px;font-size:1.2rem}
+dialog .meta{color:var(--muted);font-size:.92rem;margin-bottom:14px}
+label.f{display:block;font-weight:600;font-size:.92rem;margin:10px 0 4px}
+label.f small{font-weight:400;color:var(--muted)}
+.inp{width:100%;padding:12px;border:1px solid #c9d3e0;border-radius:10px;background:#fff}
+.inp:focus{outline:3px solid #bcd4f4;border-color:var(--blue-2)}
+.row-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.row-btns .btn{flex:1}
+.warn{background:var(--amber-bg);color:#6b4500;border-radius:10px;padding:10px;margin-top:10px;font-size:.92rem}
+.err{background:var(--red-bg);color:var(--red);border-radius:10px;padding:10px;margin-top:10px;font-size:.92rem}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(120px);background:#1b2430;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;transition:transform .25s;z-index:50;max-width:90vw;text-align:center}
+#toast.show{transform:translateX(-50%) translateY(0)}
+.loading{text-align:center;color:var(--muted);padding:40px 0}
+/* Admin */
+.panel{background:#fff;border-radius:var(--radius);padding:14px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.panel h2{margin:0 0 8px;font-size:1.1rem}
+.panel p.help{color:var(--muted);font-size:.88rem;margin:4px 0}
+.chk{display:flex;align-items:center;gap:10px;margin:10px 0;font-weight:600}
+.chk input{width:22px;height:22px}
+textarea.inp{min-height:84px;resize:vertical}
+table.caps{width:100%;border-collapse:collapse;font-size:.92rem}
+table.caps td{padding:6px 4px;border-bottom:1px solid var(--line)}
+table.caps input{width:70px;padding:8px;border:1px solid #c9d3e0;border-radius:8px}
+.savebar{position:sticky;bottom:0;background:var(--bg);padding:10px 0;display:flex;gap:8px}
+.savebar .btn{flex:1}
+#print{display:none}
+@media print{
+  body{background:#fff;font-size:11pt}
+  #app,footer,#toast,dialog{display:none!important}
+  #print{display:block}
+  .pday{page-break-after:always}
+  .pday:last-child{page-break-after:auto}
+  .pday h1{text-align:center;font-size:20pt;margin:0 0 8px}
+  .ptable{width:100%;border-collapse:collapse}
+  .ptable th,.ptable td{border:1px solid #000;padding:4px 5px;text-align:center;font-size:10pt;vertical-align:middle}
+  .ptable td.n{height:36px;width:15%}
+  .ptable tr.area td{font-weight:700;background:#eee;font-size:11pt}
+  .pnote{text-align:center;font-weight:600;margin-top:6px}
+  @page{size:A4 portrait;margin:12mm}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <h1 id="title">Kirwa-Dienstplan</h1>
+    <div class="sub" id="subtitle">Such dir deine Schicht aus und trag dich ein.</div>
+    <div class="progress"><i id="prog" style="width:0"></i></div>
+    <div class="progress-label" id="progLabel">&nbsp;</div>
+  </header>
+  <div id="banners"></div>
+  <nav class="tabs" id="tabs"></nav>
+  <main id="main"><div class="loading">Lade Dienstplan …</div></main>
+  <footer>
+    <div id="lastUpdate"></div>
+    <p><button type="button" id="shareBtn">Link teilen</button> · <button type="button" id="adminBtn">Organisator</button></p>
+  </footer>
+</div>
+
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="print"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
